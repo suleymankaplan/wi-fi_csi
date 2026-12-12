@@ -1,0 +1,18 @@
+[Unit]
+Description=Wi-Fi CSI Varlik, Hareket ve Solunum Algilama Sunucusu
+After=network.target
+
+[Service]
+Type=simple
+User=pi
+WorkingDirectory=/home/pi/wi-fi_csi
+ExecStart=/home/pi/wi-fi_csi/.venv/bin/python /home/pi/wi-fi_csi/server.py --mode serial --port auto --host 0.0.0.0 --http-port 8000
+Restart=always
+RestartSec=3
+Environment=PYTHONUNBUFFERED=1
+# Telegram bildirimi için isteğe bağlı:
+# Environment=TELEGRAM_BOT_TOKEN=123456:ABC...
+# Environment=TELEGRAM_CHAT_ID=987654321
+
+[Install]
+WantedBy=multi-user.target

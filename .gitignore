@@ -1,0 +1,7 @@
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+csi_events.db
+calibration_profile.json
+Wi-Fi_CSI/

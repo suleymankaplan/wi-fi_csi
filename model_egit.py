@@ -10,27 +10,34 @@ DATA_DIR = "veriler"
 WINDOW = 40
 STEP = 20
 
-X, y = [], []
+X_train_list, X_test_list, y_train_list, y_test_list = [], [], [], []
 
 # Sadece 'bos' ve 'sabit_varlik' dosyalarını eğit
+# Örtüşen pencereler arası veri sızıntısını (data leakage) önlemek için zamansal (blok) bölme yapılır
 for label in ["bos", "sabit_varlik"]:
     filepath = os.path.join(DATA_DIR, f"{label}.csv")
     df = pd.read_csv(filepath)
     sc_cols = [c for c in df.columns if c.startswith("sc_")]
     data = df[sc_cols].values
 
-    for i in range(0, len(data) - WINDOW, STEP):
-        win = data[i : i + WINDOW]
-        # 52 alt taşıyıcının pencere ortalaması (RF parmak izi)
-        X.append(np.mean(win, axis=0))
-        y.append(label)
+    split_idx = int(len(data) * 0.8)
+    train_data = data[:split_idx]
+    test_data = data[split_idx + WINDOW :]  # Train ve test arası tampon bırak
 
-X = np.array(X)
-y = np.array(y)
+    for i in range(0, len(train_data) - WINDOW, STEP):
+        win = train_data[i : i + WINDOW]
+        X_train_list.append(np.mean(win, axis=0))
+        y_train_list.append(label)
 
-X_train, X_test, y_train, y_test = train_test_split(
-    X, y, test_size=0.2, random_state=42, stratify=y
-)
+    for i in range(0, len(test_data) - WINDOW, STEP):
+        win = test_data[i : i + WINDOW]
+        X_test_list.append(np.mean(win, axis=0))
+        y_test_list.append(label)
+
+X_train = np.array(X_train_list)
+y_train = np.array(y_train_list)
+X_test = np.array(X_test_list)
+y_test = np.array(y_test_list)
 
 model = RandomForestClassifier(n_estimators=100, random_state=42)
 model.fit(X_train, y_train)

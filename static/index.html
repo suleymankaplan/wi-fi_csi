@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wi-Fi CSI — Varlık, Hareket ve Solunum Algılama Paneli</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --surface: #111827;
+      --surface-2: #1a2335;
+      --border: #26324a;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --green: #10b981;
+      --blue: #38bdf8;
+      --amber: #f59e0b;
+      --orange: #f97316;
+      --red: #ef4444;
+      --purple: #a855f7;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: radial-gradient(circle at top right, #16213e 0%, var(--bg) 55%);
+      color: var(--text);
+      min-height: 100vh;
+      padding: 18px 22px 32px;
+    }
+    .container { max-width: 1440px; margin: 0 auto; }
+
+    /* Header */
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 18px;
+      padding-bottom: 14px;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 { font-size: 1.35rem; font-weight: 700; letter-spacing: 0.2px; }
+    .brand p { font-size: 0.85rem; color: var(--muted); margin-top: 2px; }
+    .header-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px;
+      padding: 6px 12px; border-radius: 999px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      font-size: 0.82rem; color: var(--text);
+    }
+    .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--muted); }
+    .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .dot.warn { background: var(--amber); }
+    .dot.err { background: var(--red); box-shadow: 0 0 8px var(--red); }
+
+    /* Hero Status Banner */
+    .hero {
+      display: grid;
+      grid-template-columns: 1.5fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    @media (max-width: 960px) { .hero { grid-template-columns: 1fr; } }
+
+    .status-banner {
+      border-radius: 16px;
+      padding: 20px 24px;
+      background: var(--surface);
+      border: 2px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      transition: border-color 0.25s, box-shadow 0.25s, background 0.25s;
+    }
+    .status-banner.state-bos { border-color: var(--green); }
+    .status-banner.state-sabit_varlik { border-color: var(--blue); box-shadow: 0 0 24px rgba(56,189,248,0.16); }
+    .status-banner.state-hafif_hareket { border-color: var(--amber); box-shadow: 0 0 24px rgba(245,158,11,0.18); }
+    .status-banner.state-yogun_hareket { border-color: var(--orange); box-shadow: 0 0 26px rgba(249,115,22,0.22); }
+    .status-banner.state-dusme_uyarisi {
+      border-color: var(--red);
+      background: linear-gradient(135deg, rgba(239,68,68,0.22), var(--surface));
+      box-shadow: 0 0 36px rgba(239,68,68,0.45);
+      animation: pulseRed 1s infinite alternate;
+    }
+    .status-banner.state-kalibrasyon { border-color: var(--purple); }
+    @keyframes pulseRed { from { transform: scale(1); } to { transform: scale(1.008); } }
+
+    .status-kicker { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+    .status-title { font-size: 2rem; font-weight: 800; margin-top: 4px; letter-spacing: 0.4px; }
+    .status-sub { font-size: 0.9rem; color: var(--muted); margin-top: 6px; }
+    .status-metrics { display: flex; gap: 18px; }
+    .metric-box {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px 16px;
+      min-width: 118px;
+      text-align: center;
+    }
+    .metric-box .label { font-size: 0.74rem; color: var(--muted); text-transform: uppercase; }
+    .metric-box .val { font-size: 1.55rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .metric-box .th { font-size: 0.72rem; color: var(--muted); margin-top: 3px; }
+
+    /* Calibration & Control Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px 18px;
+    }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      margin-bottom: 12px;
+    }
+    .card-title { font-size: 0.95rem; font-weight: 700; color: var(--text); }
+    .card-sub { font-size: 0.78rem; color: var(--muted); }
+
+    .btn-row { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface-2);
+      color: var(--text);
+      padding: 9px 14px;
+      border-radius: 10px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      transition: all 0.15s;
+    }
+    button:hover { filter: brightness(1.15); border-color: #475569; }
+    button.primary { background: linear-gradient(135deg, #2563eb, #7c3aed); border-color: transparent; }
+    button.danger { background: rgba(239,68,68,0.18); border-color: var(--red); color: #fecaca; }
+    button.active-toggle { background: rgba(16,185,129,0.2); border-color: var(--green); color: #a7f3d0; }
+    button.armed { background: rgba(239,68,68,0.25); border-color: var(--red); color: #fecaca; }
+
+    .progress-wrap {
+      margin-top: 10px;
+      height: 8px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-bar {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--blue), var(--purple));
+      transition: width 0.2s;
+    }
+
+    /* Demo Scenario Bar */
+    .demo-bar {
+      display: none;
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      border-radius: 14px;
+      background: rgba(56, 189, 248, 0.08);
+      border: 1px dashed rgba(56, 189, 248, 0.45);
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+    .demo-bar.visible { display: flex; }
+    .scenario-btn.active { background: var(--blue); color: #0b1120; border-color: var(--blue); }
+
+    /* Main Grid */
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1.35fr 1fr;
+      gap: 16px;
+      margin-bottom: 16px;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: 1.15fr 0.95fr 1.1fr;
+      gap: 16px;
+    }
+    @media (max-width: 1080px) {
+      .grid-2, .grid-3 { grid-template-columns: 1fr; }
+    }
+
+    canvas { width: 100%; display: block; border-radius: 10px; background: #070c17; }
+    #heatmapCanvas { height: 220px; }
+    #chartCanvas { height: 220px; }
+    #breathCanvas { height: 120px; }
+
+    .bpm-display {
+      display: flex; align-items: baseline; justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .bpm-num { font-size: 2.2rem; font-weight: 800; color: var(--blue); font-variant-numeric: tabular-nums; }
+    .bpm-unit { font-size: 0.9rem; color: var(--muted); margin-left: 4px; }
+
+    .energy-box {
+      display: flex; align-items: center; gap: 14px;
+      padding: 12px 14px; border-radius: 12px;
+      background: var(--surface-2); border: 1px solid var(--border);
+      margin-bottom: 10px;
+    }
+    .bulb {
+      width: 42px; height: 42px; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.25rem;
+      background: #1f2937; border: 2px solid #374151;
+      transition: all 0.3s;
+    }
+    .bulb.on {
+      background: rgba(250, 204, 21, 0.22);
+      border-color: #facc15;
+      box-shadow: 0 0 18px rgba(250, 204, 21, 0.55);
+    }
+
+    .tg-form { display: grid; gap: 8px; margin-top: 10px; }
+    .tg-form input {
+      width: 100%; padding: 8px 10px; border-radius: 8px;
+      border: 1px solid var(--border); background: #070c17; color: var(--text);
+      font-size: 0.82rem;
+    }
+
+    /* Event Log */
+    .log-list {
+      max-height: 235px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .log-item {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px;
+      padding: 8px 10px; border-radius: 9px;
+      background: var(--surface-2); border-left: 3px solid var(--muted);
+      font-size: 0.8rem;
+    }
+    .log-item.bos { border-left-color: var(--green); }
+    .log-item.sabit_varlik { border-left-color: var(--blue); }
+    .log-item.hafif_hareket { border-left-color: var(--amber); }
+    .log-item.yogun_hareket { border-left-color: var(--orange); }
+    .log-item.dusme_uyarisi { border-left-color: var(--red); background: rgba(239,68,68,0.12); }
+
+    .legend { display: flex; gap: 12px; font-size: 0.76rem; color: var(--muted); }
+    .legend span::before {
+      content: ""; display: inline-block; width: 10px; height: 3px;
+      margin-right: 5px; vertical-align: middle; background: currentColor;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <h1>📡 Wi-Fi CSI Varlık, Hareket ve Solunum Algılama</h1>
+        <p>2× ESP32 (ESP-NOW) + Raspberry Pi 5 — Ortamdan Bağımsız Gerçek Zamanlı RF Algılama</p>
+      </div>
+      <div class="header-meta">
+        <div class="pill"><span id="wsDot" class="dot"></span><span id="wsLabel">Bağlanıyor...</span></div>
+        <div class="pill">Mod: <strong id="modeLabel">—</strong></div>
+        <div class="pill">Hız: <strong id="hzLabel">0.0 Hz</strong></div>
+        <div class="pill">RSSI: <strong id="rssiLabel">—</strong></div>
+      </div>
+    </header>
+
+    <!-- Test / Demo Senaryo Çubuğu (yalnızca sim veya replay modunda görünür) -->
+    <div id="demoBar" class="demo-bar">
+      <div>
+        <strong>🧪 Test / Demo Senaryo Kontrolü</strong>
+        <span style="color:var(--muted);font-size:0.82rem;margin-left:8px;">(Önce "Boş Oda" seçip kalibre edin, sonra senaryoları deneyin)</span>
+      </div>
+      <div class="btn-row">
+        <button class="scenario-btn" data-sc="bos">Oda Boş</button>
+        <button class="scenario-btn" data-sc="sabit_varlik">Sabit Varlık + Nefes</button>
+        <button class="scenario-btn" data-sc="hafif_hareket">Hafif Hareket</button>
+        <button class="scenario-btn" data-sc="yogun_hareket">Yoğun Hareket</button>
+        <button class="scenario-btn danger" data-sc="dusme" id="btnFallDemo">⚠️ Düşme Simüle Et</button>
+      </div>
+    </div>
+
+    <!-- Üst Durum ve Kalibrasyon Satırı -->
+    <section class="hero">
+      <div id="statusBanner" class="status-banner">
+        <div>
+          <div class="status-kicker">ANLIK ALGILAMA DURUMU</div>
+          <div id="statusTitle" class="status-title">BAŞLATILIYOR...</div>
+          <div id="statusSub" class="status-sub">Veri akışı bekleniyor...</div>
+        </div>
+        <div class="status-metrics">
+          <div class="metric-box">
+            <div class="label">Hareket Skoru</div>
+            <div id="motionVal" class="val">0.00</div>
+            <div id="motionTh" class="th">Eşik: —</div>
+          </div>
+          <div class="metric-box">
+            <div class="label">Profil Farkı</div>
+            <div id="diffVal" class="val">0.00</div>
+            <div id="diffTh" class="th">Eşik: —</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🎯 Ortamdan Bağımsız Hızlı Kalibrasyon</div>
+            <div id="calSummary" class="card-sub">Kampüs/yeni oda için tek tıkla dinamik eşik hesaplar</div>
+          </div>
+        </div>
+        <div class="btn-row">
+          <button class="primary" onclick="startCalibration(10)">⚡ 10 sn Kalibre Et</button>
+          <button onclick="startCalibration(5)">5 sn Hızlı</button>
+          <button id="btnSecurity" onclick="toggleSecurity()">🔒 Güvenlik Modu: Kapalı</button>
+          <button id="btnSound" onclick="toggleSound()">🔇 Ses: Kapalı</button>
+          <button id="btnClearFall" class="danger" style="display:none;" onclick="clearFall()">Düşme Uyarısını Kapat</button>
+        </div>
+        <div class="progress-wrap"><div id="calBar" class="progress-bar"></div></div>
+      </div>
+    </section>
+
+    <!-- Grafikler Satırı: CSI Isı Haritası + Hareket/Profil Zaman Grafiği -->
+    <section class="grid-2">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🌈 52 Alt Taşıyıcı Canlı CSI Isı Haritası (Spectrogram)</div>
+            <div class="card-sub">İnsan vücudunun Wi-Fi alt taşıyıcı genliklerini gerçek zamanlı büküşü</div>
+          </div>
+          <div class="card-sub">SC 0 → 51 (HT20)</div>
+        </div>
+        <canvas id="heatmapCanvas" width="760" height="220"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">📈 Hareket ve Sabit Varlık Skorları</div>
+            <div class="card-sub">Kesikli çizgiler otomatik kalibre edilen dinamik eşiklerdir</div>
+          </div>
+          <div class="legend">
+            <span style="color:#f97316">Hareket</span>
+            <span style="color:#38bdf8">Profil Farkı</span>
+          </div>
+        </div>
+        <canvas id="chartCanvas" width="560" height="220"></canvas>
+      </div>
+    </section>
+
+    <!-- Alt Satır: Solunum (BPM) + Akıllı Enerji & Bildirim + Olay Geçmişi -->
+    <section class="grid-3">
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🫁 Temassız Solunum (Nefes) Analizi</div>
+            <div class="card-sub">0.15–0.50 Hz bant geçiren filtre + FFT (Sabit varlıkta aktif)</div>
+          </div>
+          <span id="breathBadge" class="pill" style="padding:3px 9px;font-size:0.74rem;">Beklemede</span>
+        </div>
+        <div class="bpm-display">
+          <div><span id="bpmVal" class="bpm-num">--</span><span class="bpm-unit">nefes/dk (BPM)</span></div>
+          <div style="text-align:right;">
+            <div style="font-size:0.74rem;color:var(--muted);">Sinyal Kalitesi (SNR)</div>
+            <div id="breathConf" style="font-size:1rem;font-weight:700;color:var(--green);">%0</div>
+          </div>
+        </div>
+        <canvas id="breathCanvas" width="440" height="120"></canvas>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">💡 Akıllı Otomasyon & Bildirimler</div>
+            <div class="card-sub" id="gpioStatus">Raspberry Pi GPIO: Kontrol ediliyor...</div>
+          </div>
+        </div>
+
+        <div class="energy-box">
+          <div id="bulbIcon" class="bulb">💡</div>
+          <div>
+            <div id="energyTitle" style="font-weight:700;font-size:0.92rem;">Aydınlatma & Klima: KAPALI</div>
+            <div id="energySub" style="font-size:0.78rem;color:var(--muted);margin-top:2px;">Oda boş — enerji tasarrufu aktif</div>
+          </div>
+        </div>
+
+        <div style="font-size:0.8rem;font-weight:600;margin-top:8px;">📲 Telegram Alarm Bildirimi <span id="tgStatus" style="color:var(--muted);font-weight:400;">(Yapılandırılmadı)</span></div>
+        <div class="tg-form">
+          <input id="tgToken" type="password" placeholder="Telegram Bot Token (opsiyonel)" />
+          <div style="display:flex;gap:8px;">
+            <input id="tgChatId" type="text" placeholder="Chat ID" />
+            <button onclick="saveTelegram()">Kaydet & Test</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">🗂️ Olay Geçmişi (SQLite)</div>
+            <div class="card-sub">Durum geçişleri ve kalibrasyon kayıtları</div>
+          </div>
+          <button style="padding:5px 10px;font-size:0.76rem;" onclick="clearEvents()">Temizle</button>
+        </div>
+        <div id="logList" class="log-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const heatmapCanvas = document.getElementById("heatmapCanvas");
+    const hmCtx = heatmapCanvas.getContext("2d");
+    const chartCanvas = document.getElementById("chartCanvas");
+    const chCtx = chartCanvas.getContext("2d");
+    const breathCanvas = document.getElementById("breathCanvas");
+    const brCtx = breathCanvas.getContext("2d");
+
+    const MAX_POINTS = 120;
+    const motionHistory = [];
+    const diffHistory = [];
+    const heatmapCols = []; // Her eleman 52'lik dizi
+    let lastThresholds = null;
+    let securityArmed = false;
+    let soundEnabled = false;
+    let audioCtx = null;
+    let lastBeepTs = 0;
+
+    // Viridis benzeri ısı haritası renk haritası (0..1)
+    function colorMap(v) {
+      const t = Math.max(0, Math.min(1, v));
+      const r = Math.round(255 * Math.min(1, Math.max(0, 1.5 * t - 0.25)));
+      const g = Math.round(255 * Math.sin(t * Math.PI));
+      const b = Math.round(255 * Math.max(0, 1 - 1.5 * t));
+      return `rgb(${r},${g},${b})`;
+    }
+
+    function drawHeatmap() {
+      const w = heatmapCanvas.width;
+      const h = heatmapCanvas.height;
+      hmCtx.fillStyle = "#070c17";
+      hmCtx.fillRect(0, 0, w, h);
+      if (heatmapCols.length === 0) return;
+
+      const colW = w / MAX_POINTS;
+      const rowH = h / 52;
+      for (let x = 0; x < heatmapCols.length; x++) {
+        const vec = heatmapCols[x];
+        // Normalize görselleştirme aralığı (L2 norm 52 eleman ortalama ~0.138)
+        for (let sc = 0; sc < 52; sc++) {
+          const normVal = (vec[sc] - 0.06) / 0.16;
+          hmCtx.fillStyle = colorMap(normVal);
+          hmCtx.fillRect(x * colW, h - (sc + 1) * rowH, Math.ceil(colW), Math.ceil(rowH));
+        }
+      }
+    }
+
+    function drawChart() {
+      const w = chartCanvas.width;
+      const h = chartCanvas.height;
+      chCtx.fillStyle = "#070c17";
+      chCtx.fillRect(0, 0, w, h);
+
+      let maxY = 20;
+      for (const v of motionHistory) if (v > maxY) maxY = v;
+      for (const v of diffHistory) if (v > maxY) maxY = v;
+      if (lastThresholds) {
+        maxY = Math.max(maxY, lastThresholds.heavy_motion * 1.25, lastThresholds.presence * 1.3);
+      }
+      maxY *= 1.1;
+
+      const toY = (val) => h - 14 - (val / maxY) * (h - 26);
+
+      // Yatay ızgara
+      chCtx.strokeStyle = "rgba(148,163,184,0.12)";
+      chCtx.lineWidth = 1;
+      for (let i = 1; i <= 4; i++) {
+        const y = (h / 5) * i;
+        chCtx.beginPath(); chCtx.moveTo(0, y); chCtx.lineTo(w, y); chCtx.stroke();
+      }
+
+      // Dinamik eşik çizgileri
+      if (lastThresholds) {
+        chCtx.save();
+        chCtx.setLineDash([5, 5]);
+        chCtx.strokeStyle = "rgba(249,115,22,0.65)";
+        const yM = toY(lastThresholds.light_motion);
+        chCtx.beginPath(); chCtx.moveTo(0, yM); chCtx.lineTo(w, yM); chCtx.stroke();
+
+        chCtx.strokeStyle = "rgba(56,189,248,0.65)";
+        const yP = toY(lastThresholds.presence);
+        chCtx.beginPath(); chCtx.moveTo(0, yP); chCtx.lineTo(w, yP); chCtx.stroke();
+        chCtx.restore();
+      }
+
+      const plotLine = (arr, color) => {
+        if (arr.length < 2) return;
+        chCtx.strokeStyle = color;
+        chCtx.lineWidth = 2.2;
+        chCtx.beginPath();
+        arr.forEach((v, idx) => {
+          const x = (idx / (MAX_POINTS - 1)) * w;
+          const y = toY(v);
+          if (idx === 0) chCtx.moveTo(x, y); else chCtx.lineTo(x, y);
+        });
+        chCtx.stroke();
+      };
+
+      plotLine(diffHistory, "#38bdf8");
+      plotLine(motionHistory, "#f97316");
+    }
+
+    function drawBreathWave(wave, active) {
+      const w = breathCanvas.width;
+      const h = breathCanvas.height;
+      brCtx.fillStyle = "#070c17";
+      brCtx.fillRect(0, 0, w, h);
+
+      brCtx.strokeStyle = "rgba(148,163,184,0.18)";
+      brCtx.beginPath(); brCtx.moveTo(0, h / 2); brCtx.lineTo(w, h / 2); brCtx.stroke();
+
+      if (!active || !wave || wave.length < 2) {
+        brCtx.fillStyle = "#64748b";
+        brCtx.font = "13px sans-serif";
+        brCtx.textAlign = "center";
+        brCtx.fillText(active ? "Solunum dalgası toplanıyor (~7 sn)..." : "Sabit varlık algılandığında aktif olur", w / 2, h / 2 + 4);
+        return;
+      }
+
+      brCtx.strokeStyle = "#38bdf8";
+      brCtx.lineWidth = 2.5;
+      brCtx.beginPath();
+      wave.forEach((v, i) => {
+        const x = (i / (wave.length - 1)) * w;
+        const y = h / 2 - v * (h * 0.38);
+        if (i === 0) brCtx.moveTo(x, y); else brCtx.lineTo(x, y);
+      });
+      brCtx.stroke();
+    }
+
+    function playAlertBeep(freq = 880) {
+      if (!soundEnabled) return;
+      const now = Date.now();
+      if (now - lastBeepTs < 1800) return;
+      lastBeepTs = now;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+        gain.gain.setValueAtTime(0.12, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+        osc.connect(gain); gain.connect(audioCtx.destination);
+        osc.start(); osc.stop(audioCtx.currentTime + 0.35);
+      } catch (_) {}
+    }
+
+    function formatTime(ts) {
+      return new Date(ts * 1000).toLocaleTimeString("tr-TR", { hour12: false });
+    }
+
+    function prependLog(ev) {
+      const list = document.getElementById("logList");
+      const div = document.createElement("div");
+      div.className = `log-item ${ev.state}`;
+      const extra = ev.note ? ` — ${ev.note}` : (ev.breathing_bpm ? ` • ${ev.breathing_bpm} BPM` : "");
+      div.innerHTML = `
+        <div><strong>${ev.state_label}</strong><span style="color:var(--muted);">${extra}</span></div>
+        <div style="color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap;">${formatTime(ev.timestamp)}</div>
+      `;
+      list.prepend(div);
+      while (list.children.length > 40) list.removeChild(list.lastChild);
+    }
+
+    async function loadEvents() {
+      try {
+        const r = await fetch("/api/events?limit=25");
+        const data = await r.json();
+        const list = document.getElementById("logList");
+        list.innerHTML = "";
+        (data.events || []).reverse().forEach(prependLog);
+      } catch (_) {}
+    }
+
+    function updateUI(d) {
+      document.getElementById("modeLabel").textContent = (d.mode || "—").toUpperCase();
+      document.getElementById("hzLabel").textContent = `${(d.sample_rate_hz || 0).toFixed(1)} Hz`;
+      document.getElementById("rssiLabel").textContent = d.rssi !== null && d.rssi !== undefined ? `${d.rssi} dBm` : "—";
+
+      // Demo / Replay çubuğu
+      const demoBar = document.getElementById("demoBar");
+      if (d.mode === "sim" || d.mode === "replay") {
+        demoBar.classList.add("visible");
+        document.getElementById("btnFallDemo").style.display = d.mode === "sim" ? "inline-block" : "none";
+        document.querySelectorAll(".scenario-btn").forEach((b) => {
+          b.classList.toggle("active", b.dataset.sc === d.scenario);
+        });
+      }
+
+      // Ana durum kartı
+      const banner = document.getElementById("statusBanner");
+      banner.className = `status-banner state-${d.state}`;
+      document.getElementById("statusTitle").textContent = d.state_label || d.state;
+      document.getElementById("statusSub").textContent =
+        d.state === "kalibrasyon"
+          ? `Boş oda RF parmak izi ve gürültü tabanı ölçülüyor (%${d.calibration.progress_pct})...`
+          : `Bu durumda geçen süre: ${d.state_duration_sec} sn`;
+
+      document.getElementById("motionVal").textContent = d.motion_score.toFixed(2);
+      document.getElementById("diffVal").textContent = d.profile_diff.toFixed(2);
+
+      if (d.thresholds) {
+        lastThresholds = d.thresholds;
+        document.getElementById("motionTh").textContent = `Hafif>${d.thresholds.light_motion} / Yoğun>${d.thresholds.heavy_motion}`;
+        document.getElementById("diffTh").textContent = `Eşik: >${d.thresholds.presence}`;
+        document.getElementById("calSummary").textContent =
+          `Kalibre edildi (${d.calibration.packet_count} paket) • Dinamik eşikler aktif`;
+      }
+
+      document.getElementById("calBar").style.width = `${d.calibration.progress_pct || 0}%`;
+      document.getElementById("btnClearFall").style.display = d.state === "dusme_uyarisi" ? "inline-block" : "none";
+
+      // Grafikler
+      if (d.subcarriers && d.subcarriers.length === 52) {
+        heatmapCols.push(d.subcarriers);
+        if (heatmapCols.length > MAX_POINTS) heatmapCols.shift();
+        drawHeatmap();
+      }
+      motionHistory.push(d.motion_score);
+      diffHistory.push(d.profile_diff);
+      if (motionHistory.length > MAX_POINTS) motionHistory.shift();
+      if (diffHistory.length > MAX_POINTS) diffHistory.shift();
+      drawChart();
+
+      // Solunum
+      const br = d.breathing || {};
+      const badge = document.getElementById("breathBadge");
+      if (br.active) {
+        badge.textContent = br.bpm ? "Aktif • Kilitlendi" : "Ölçülüyor...";
+        badge.style.borderColor = "#38bdf8";
+      } else {
+        badge.textContent = "Beklemede";
+        badge.style.borderColor = "var(--border)";
+      }
+      document.getElementById("bpmVal").textContent = br.bpm ? br.bpm.toFixed(1) : "--";
+      document.getElementById("breathConf").textContent = `%${Math.round(br.confidence || 0)}`;
+      drawBreathWave(br.waveform, br.active);
+
+      // Akıllı Enerji
+      const en = d.energy || {};
+      const bulb = document.getElementById("bulbIcon");
+      bulb.classList.toggle("on", !!en.lights_on);
+      document.getElementById("energyTitle").textContent = en.lights_on
+        ? "Aydınlatma & Klima: AÇIK"
+        : "Aydınlatma & Klima: KAPALI";
+      document.getElementById("energySub").textContent = en.lights_on
+        ? (en.empty_countdown_sec > 0
+            ? `Oda boş — ${en.empty_countdown_sec.toFixed(0)} sn sonra otomatik kapanacak`
+            : "Odada varlık algılandı — aktif")
+        : "Oda boş — enerji tasarrufu devrede";
+
+      // Güvenlik & GPIO
+      if (d.security) {
+        securityArmed = d.security.armed;
+        const btnSec = document.getElementById("btnSecurity");
+        btnSec.textContent = securityArmed ? "🚨 Güvenlik Modu: AKTİF" : "🔒 Güvenlik Modu: Kapalı";
+        btnSec.classList.toggle("armed", securityArmed);
+        document.getElementById("gpioStatus").textContent = d.security.gpio_available
+          ? "Raspberry Pi GPIO: Aktif (BCM17 Alarm, BCM27 Işık)"
+          : "Raspberry Pi GPIO: Simülasyon / PC Modu";
+        document.getElementById("tgStatus").textContent = d.security.telegram_configured
+          ? "(Bağlı ✓)"
+          : "(Yapılandırılmadı)";
+        if (d.security.alarm_active) {
+          playAlertBeep(d.state === "dusme_uyarisi" ? 1040 : 720);
+        }
+      }
+
+      if (d.logged_event) {
+        prependLog(d.logged_event);
+      }
+    }
+
+    // API İşlemleri
+    async function startCalibration(sec) {
+      await fetch("/api/calibrate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ duration: sec }),
+      });
+    }
+
+    async function clearFall() {
+      await fetch("/api/clear-fall", { method: "POST" });
+    }
+
+    async function toggleSecurity() {
+      securityArmed = !securityArmed;
+      await fetch("/api/security", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ armed: securityArmed }),
+      });
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      const btn = document.getElementById("btnSound");
+      btn.textContent = soundEnabled ? "🔊 Ses: Açık" : "🔇 Ses: Kapalı";
+      btn.classList.toggle("active-toggle", soundEnabled);
+      if (soundEnabled) playAlertBeep(600);
+    }
+
+    async function saveTelegram() {
+      const bot_token = document.getElementById("tgToken").value.trim();
+      const chat_id = document.getElementById("tgChatId").value.trim();
+      if (!bot_token || !chat_id) return alert("Bot Token ve Chat ID girin.");
+      const r = await fetch("/api/telegram", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ bot_token, chat_id }),
+      });
+      const res = await r.json();
+      alert(res.test_sent ? "Kaydedildi ve test mesajı gönderildi!" : "Kaydedildi.");
+    }
+
+    async function clearEvents() {
+      await fetch("/api/events", { method: "DELETE" });
+      document.getElementById("logList").innerHTML = "";
+    }
+
+    document.querySelectorAll(".scenario-btn").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        await fetch("/api/scenario", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scenario: btn.dataset.sc }),
+        });
+      });
+    });
+
+    // WebSocket otomatik yeniden bağlanma
+    function connectWS() {
+      const proto = location.protocol === "https:" ? "wss" : "ws";
+      const ws = new WebSocket(`${proto}://${location.host}/ws`);
+      const dot = document.getElementById("wsDot");
+      const lbl = document.getElementById("wsLabel");
+
+      ws.onopen = () => {
+        dot.className = "dot ok";
+        lbl.textContent = "Canlı Bağlı";
+        loadEvents();
+      };
+      ws.onmessage = (ev) => {
+        try { updateUI(JSON.parse(ev.data)); } catch (_) {}
+      };
+      ws.onclose = () => {
+        dot.className = "dot err";
+        lbl.textContent = "Yeniden bağlanıyor...";
+        setTimeout(connectWS, 1500);
+      };
+    }
+
+    connectWS();
+  </script>
+</body>
+</html>

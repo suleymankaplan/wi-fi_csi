@@ -103,11 +103,12 @@ try:
 
             if final_state == "bos":
                 status = "[        ODA BOŞ        ]"
+                # Yalnızca oda kesin olarak boşken referans profili ortam kaymasına (drift) göre yavaşça güncelle
+                referans_profil = 0.995 * referans_profil + 0.005 * anlik_profil
             elif final_state == "sabit_varlik":
                 status = "[  SABİT VARLIK ALGILANDI  ]"
             else:
                 status = "[!!! HAREKET ALGILANDI !!!]"
-                referans_profil = 0.98 * referans_profil + 0.02 * anlik_profil
 
             print(
                 f"\r{status:<30} | Hareket: {hareket_skoru:5.2f} | Profil Farkı: {profil_farki:5.2f}",
