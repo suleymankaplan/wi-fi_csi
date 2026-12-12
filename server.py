@@ -44,6 +44,7 @@ STATIC_DIR = os.path.join(BASE_DIR, "static")
 
 class CalibrateRequest(BaseModel):
     duration: float = 10.0
+    countdown: float = 5.0
 
 
 class ScenarioRequest(BaseModel):
@@ -118,13 +119,13 @@ class AppRuntime:
 
             # Önemli olayları SQLite'a kaydet ve gerekirse Telegram gönder
             if event in ("state_change", "calibration_complete", "calibration_failed"):
-                if state not in ("kalibrasyon",):
+                if state not in ("kalibrasyon", "geri_sayim"):
                     logged = self.store.log_event(
                         state=state,
                         state_label=snap["state_label"],
                         motion_score=snap["motion_score"],
                         profile_diff=snap["profile_diff"],
-                        breathing_bpm=snap["breathing"]["bpm"],
+                        breathing_bpm=None,
                         note=snap.get("note"),
                         timestamp=ts,
                     )
@@ -207,8 +208,9 @@ def create_app(rt: AppRuntime) -> FastAPI:
     @app.post("/api/calibrate")
     async def calibrate(req: CalibrateRequest):
         dur = max(3.0, min(30.0, req.duration))
-        rt.engine.start_calibration(duration=dur)
-        return {"ok": True, "duration": dur}
+        cd = max(0.0, min(15.0, req.countdown))
+        rt.engine.start_calibration(duration=dur, countdown=cd)
+        return {"ok": True, "duration": dur, "countdown": cd}
 
     @app.post("/api/clear-fall")
     async def clear_fall():

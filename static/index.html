@@ -84,7 +84,8 @@
       box-shadow: 0 0 36px rgba(239,68,68,0.45);
       animation: pulseRed 1s infinite alternate;
     }
-    .status-banner.state-kalibrasyon { border-color: var(--purple); }
+    .status-banner.state-kalibrasyon,
+    .status-banner.state-geri_sayim { border-color: var(--purple); box-shadow: 0 0 24px rgba(168,85,247,0.22); }
     @keyframes pulseRed { from { transform: scale(1); } to { transform: scale(1.008); } }
 
     .status-kicker { font-size: 0.78rem; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
@@ -184,14 +185,16 @@
     canvas { width: 100%; display: block; border-radius: 10px; background: #070c17; }
     #heatmapCanvas { height: 220px; }
     #chartCanvas { height: 220px; }
-    #breathCanvas { height: 120px; }
+    #fpCanvas { height: 145px; }
 
-    .bpm-display {
-      display: flex; align-items: baseline; justify-content: space-between;
-      margin-bottom: 10px;
+    .intensity-wrap { margin-bottom: 10px; }
+    .intensity-head { display: flex; justify-content: space-between; font-size: 0.78rem; color: var(--muted); margin-bottom: 4px; }
+    .intensity-track { height: 10px; background: var(--surface-2); border-radius: 999px; overflow: hidden; }
+    .intensity-fill {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg, var(--green), var(--amber), var(--orange), var(--red));
+      transition: width 0.12s;
     }
-    .bpm-num { font-size: 2.2rem; font-weight: 800; color: var(--blue); font-variant-numeric: tabular-nums; }
-    .bpm-unit { font-size: 0.9rem; color: var(--muted); margin-left: 4px; }
 
     .energy-box {
       display: flex; align-items: center; gap: 14px;
@@ -250,7 +253,7 @@
   <div class="container">
     <header>
       <div class="brand">
-        <h1>📡 Wi-Fi CSI Varlık, Hareket ve Solunum Algılama</h1>
+        <h1>📡 Wi-Fi CSI Varlık ve Hareket Algılama Sistemi</h1>
         <p>2× ESP32 (ESP-NOW) + Raspberry Pi 5 — Ortamdan Bağımsız Gerçek Zamanlı RF Algılama</p>
       </div>
       <div class="header-meta">
@@ -269,7 +272,7 @@
       </div>
       <div class="btn-row">
         <button class="scenario-btn" data-sc="bos">Oda Boş</button>
-        <button class="scenario-btn" data-sc="sabit_varlik">Sabit Varlık + Nefes</button>
+        <button class="scenario-btn" data-sc="sabit_varlik">Sabit Varlık</button>
         <button class="scenario-btn" data-sc="hafif_hareket">Hafif Hareket</button>
         <button class="scenario-btn" data-sc="yogun_hareket">Yoğun Hareket</button>
         <button class="scenario-btn danger" data-sc="dusme" id="btnFallDemo">⚠️ Düşme Simüle Et</button>
@@ -306,8 +309,8 @@
           </div>
         </div>
         <div class="btn-row">
-          <button class="primary" onclick="startCalibration(10)">⚡ 10 sn Kalibre Et</button>
-          <button onclick="startCalibration(5)">5 sn Hızlı</button>
+          <button class="primary" onclick="startCalibration(10, 5)">⚡ Kalibre Et (5sn Çıkış + 10sn)</button>
+          <button onclick="startCalibration(5, 0)">Anında 5sn (Oda Şu An Boş)</button>
           <button id="btnSecurity" onclick="toggleSecurity()">🔒 Güvenlik Modu: Kapalı</button>
           <button id="btnSound" onclick="toggleSound()">🔇 Ses: Kapalı</button>
           <button id="btnClearFall" class="danger" style="display:none;" onclick="clearFall()">Düşme Uyarısını Kapat</button>
@@ -344,24 +347,27 @@
       </div>
     </section>
 
-    <!-- Alt Satır: Solunum (BPM) + Akıllı Enerji & Bildirim + Olay Geçmişi -->
+    <!-- Alt Satır: Canlı RF Parmak İzi Karşılaştırması + Akıllı Enerji & Bildirim + Olay Geçmişi -->
     <section class="grid-3">
       <div class="card">
         <div class="card-header">
           <div>
-            <div class="card-title">🫁 Temassız Solunum (Nefes) Analizi</div>
-            <div class="card-sub">0.15–0.50 Hz bant geçiren filtre + FFT (Sabit varlıkta aktif)</div>
+            <div class="card-title">🧬 Canlı RF Parmak İzi Karşılaştırması</div>
+            <div class="card-sub">Boş oda referansı (yeşil) vs Anlık 52 alt taşıyıcı (mavi)</div>
           </div>
-          <span id="breathBadge" class="pill" style="padding:3px 9px;font-size:0.74rem;">Beklemede</span>
-        </div>
-        <div class="bpm-display">
-          <div><span id="bpmVal" class="bpm-num">--</span><span class="bpm-unit">nefes/dk (BPM)</span></div>
-          <div style="text-align:right;">
-            <div style="font-size:0.74rem;color:var(--muted);">Sinyal Kalitesi (SNR)</div>
-            <div id="breathConf" style="font-size:1rem;font-weight:700;color:var(--green);">%0</div>
+          <div class="legend">
+            <span style="color:#10b981">Boş Ref</span>
+            <span style="color:#38bdf8">Anlık</span>
           </div>
         </div>
-        <canvas id="breathCanvas" width="440" height="120"></canvas>
+        <div class="intensity-wrap">
+          <div class="intensity-head">
+            <span>Anlık Hareket Şiddeti</span>
+            <strong id="intensityVal">%0</strong>
+          </div>
+          <div class="intensity-track"><div id="intensityBar" class="intensity-fill"></div></div>
+        </div>
+        <canvas id="fpCanvas" width="440" height="145"></canvas>
       </div>
 
       <div class="card">
@@ -408,8 +414,8 @@
     const hmCtx = heatmapCanvas.getContext("2d");
     const chartCanvas = document.getElementById("chartCanvas");
     const chCtx = chartCanvas.getContext("2d");
-    const breathCanvas = document.getElementById("breathCanvas");
-    const brCtx = breathCanvas.getContext("2d");
+    const fpCanvas = document.getElementById("fpCanvas");
+    const fpCtx = fpCanvas.getContext("2d");
 
     const MAX_POINTS = 120;
     const motionHistory = [];
@@ -505,32 +511,35 @@
       plotLine(motionHistory, "#f97316");
     }
 
-    function drawBreathWave(wave, active) {
-      const w = breathCanvas.width;
-      const h = breathCanvas.height;
-      brCtx.fillStyle = "#070c17";
-      brCtx.fillRect(0, 0, w, h);
+    function drawFingerprint(fp) {
+      const w = fpCanvas.width;
+      const h = fpCanvas.height;
+      fpCtx.fillStyle = "#070c17";
+      fpCtx.fillRect(0, 0, w, h);
 
-      brCtx.strokeStyle = "rgba(148,163,184,0.18)";
-      brCtx.beginPath(); brCtx.moveTo(0, h / 2); brCtx.lineTo(w, h / 2); brCtx.stroke();
-
-      if (!active || !wave || wave.length < 2) {
-        brCtx.fillStyle = "#64748b";
-        brCtx.font = "13px sans-serif";
-        brCtx.textAlign = "center";
-        brCtx.fillText(active ? "Solunum dalgası toplanıyor (~7 sn)..." : "Sabit varlık algılandığında aktif olur", w / 2, h / 2 + 4);
-        return;
+      fpCtx.strokeStyle = "rgba(148,163,184,0.12)";
+      for (let i = 1; i <= 3; i++) {
+        const y = (h / 4) * i;
+        fpCtx.beginPath(); fpCtx.moveTo(0, y); fpCtx.lineTo(w, y); fpCtx.stroke();
       }
+      if (!fp || !fp.current) return;
 
-      brCtx.strokeStyle = "#38bdf8";
-      brCtx.lineWidth = 2.5;
-      brCtx.beginPath();
-      wave.forEach((v, i) => {
-        const x = (i / (wave.length - 1)) * w;
-        const y = h / 2 - v * (h * 0.38);
-        if (i === 0) brCtx.moveTo(x, y); else brCtx.lineTo(x, y);
-      });
-      brCtx.stroke();
+      const maxV = 0.28;
+      const plot = (arr, color, lw) => {
+        if (!arr || arr.length < 2) return;
+        fpCtx.strokeStyle = color;
+        fpCtx.lineWidth = lw;
+        fpCtx.beginPath();
+        arr.forEach((v, i) => {
+          const x = (i / (arr.length - 1)) * w;
+          const y = h - 10 - (Math.min(maxV, v) / maxV) * (h - 20);
+          if (i === 0) fpCtx.moveTo(x, y); else fpCtx.lineTo(x, y);
+        });
+        fpCtx.stroke();
+      };
+
+      if (fp.ref) plot(fp.ref, "rgba(16,185,129,0.85)", 2.0);
+      plot(fp.current, "#38bdf8", 2.2);
     }
 
     function playAlertBeep(freq = 880) {
@@ -596,21 +605,27 @@
       // Ana durum kartı
       const banner = document.getElementById("statusBanner");
       banner.className = `status-banner state-${d.state}`;
-      document.getElementById("statusTitle").textContent = d.state_label || d.state;
-      document.getElementById("statusSub").textContent =
-        d.state === "kalibrasyon"
-          ? `Boş oda RF parmak izi ve gürültü tabanı ölçülüyor (%${d.calibration.progress_pct})...`
-          : `Bu durumda geçen süre: ${d.state_duration_sec} sn`;
+      if (d.state === "geri_sayim") {
+        const rem = Math.ceil(d.calibration.countdown_remaining || 0);
+        document.getElementById("statusTitle").textContent = `ODADAN ÇIKIN: ${rem} sn`;
+        document.getElementById("statusSub").textContent = "Geri sayım bitince boş oda kalibrasyonu otomatik başlayacak...";
+      } else {
+        document.getElementById("statusTitle").textContent = d.state_label || d.state;
+        document.getElementById("statusSub").textContent =
+          d.state === "kalibrasyon"
+            ? `Boş oda RF parmak izi ve gürültü tabanı ölçülüyor (%${d.calibration.progress_pct})...`
+            : `Bu durumda geçen süre: ${d.state_duration_sec} sn`;
+      }
 
       document.getElementById("motionVal").textContent = d.motion_score.toFixed(2);
       document.getElementById("diffVal").textContent = d.profile_diff.toFixed(2);
 
       if (d.thresholds) {
         lastThresholds = d.thresholds;
-        document.getElementById("motionTh").textContent = `Hafif>${d.thresholds.light_motion} / Yoğun>${d.thresholds.heavy_motion}`;
+        document.getElementById("motionTh").textContent = `Hafif>${d.thresholds.light_motion} / Yoğun>${d.thresholds.heavy_motion} / Düşme>${d.thresholds.fall_spike}`;
         document.getElementById("diffTh").textContent = `Eşik: >${d.thresholds.presence}`;
         document.getElementById("calSummary").textContent =
-          `Kalibre edildi (${d.calibration.packet_count} paket) • Dinamik eşikler aktif`;
+          `Kalibre edildi (${d.calibration.packet_count} paket, ${d.calibration.active_subcarriers}/52 aktif kanal)`;
       }
 
       document.getElementById("calBar").style.width = `${d.calibration.progress_pct || 0}%`;
@@ -628,19 +643,11 @@
       if (diffHistory.length > MAX_POINTS) diffHistory.shift();
       drawChart();
 
-      // Solunum
-      const br = d.breathing || {};
-      const badge = document.getElementById("breathBadge");
-      if (br.active) {
-        badge.textContent = br.bpm ? "Aktif • Kilitlendi" : "Ölçülüyor...";
-        badge.style.borderColor = "#38bdf8";
-      } else {
-        badge.textContent = "Beklemede";
-        badge.style.borderColor = "var(--border)";
-      }
-      document.getElementById("bpmVal").textContent = br.bpm ? br.bpm.toFixed(1) : "--";
-      document.getElementById("breathConf").textContent = `%${Math.round(br.confidence || 0)}`;
-      drawBreathWave(br.waveform, br.active);
+      // RF Parmak İzi ve Hareket Şiddeti
+      const pct = Math.round(d.intensity_pct || 0);
+      document.getElementById("intensityVal").textContent = `%${pct}`;
+      document.getElementById("intensityBar").style.width = `${pct}%`;
+      drawFingerprint(d.fingerprint);
 
       // Akıllı Enerji
       const en = d.energy || {};
@@ -678,11 +685,11 @@
     }
 
     // API İşlemleri
-    async function startCalibration(sec) {
+    async function startCalibration(sec, countdown = 5) {
       await fetch("/api/calibrate", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ duration: sec }),
+        body: JSON.stringify({ duration: sec, countdown }),
       });
     }
 

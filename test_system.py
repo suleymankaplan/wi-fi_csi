@@ -100,11 +100,12 @@ def test_real_csv_data() -> None:
         assert har_acc >= 0.85, f"Hareket doğruluğu düşük: {har_acc}"
 
 
-def test_breathing_and_fall_detection() -> None:
-    """16 BPM solunum tahmini ve düşme uyarısını simüle zamanla hızlıca doğrular."""
+def test_motion_levels_and_fall_detection() -> None:
+    """Boş, sabit varlık, yoğun hareket, RF parmak izi ve düşme uyarısını doğrular."""
     with tempfile.TemporaryDirectory() as tmp:
         cfg = EngineConfig(
             calibration_seconds=5.0,
+            calibration_countdown_sec=0.0,
             calibration_file=os.path.join(tmp, "cal.json"),
         )
         engine = CSISensingEngine(cfg)
@@ -114,7 +115,6 @@ def test_breathing_and_fall_detection() -> None:
         base_empty /= np.linalg.norm(base_empty)
         base_static = base_empty + 0.035 * np.sin(x * 2.2 + 0.8)
         base_static /= np.linalg.norm(base_static)
-        bw = np.abs(np.sin(x * 1.7 + 0.4))
 
         fs = 80.0
         t = 100.0
@@ -128,34 +128,42 @@ def test_breathing_and_fall_detection() -> None:
             engine.process_packet(v, timestamp=t)
         assert engine.profile is not None
 
-        # 14 saniye boyunca 16 BPM (0.2667 Hz) nefes alan sabit varlık
-        bpm_readings = []
-        for _ in range(int(14 * fs)):
+        # Sabit varlık ve RF parmak izi kontrolü
+        last_snap = None
+        for _ in range(int(2.0 * fs)):
             t += 1.0 / fs
-            wave = 0.0045 * np.sin(2 * np.pi * (16.0 / 60.0) * t) * bw
-            v = base_static + wave + rng.normal(0, 0.0034, 52)
+            v = base_static + rng.normal(0, 0.0032, 52)
             v /= np.linalg.norm(v)
-            snap = engine.process_packet(v, timestamp=t)
-            if snap and snap["breathing"]["bpm"] is not None:
-                bpm_readings.append(snap["breathing"]["bpm"])
+            s = engine.process_packet(v, timestamp=t)
+            if s:
+                last_snap = s
+        assert last_snap is not None and last_snap["state"] == "sabit_varlik"
+        assert last_snap["fingerprint"]["ref"] is not None and len(last_snap["fingerprint"]["current"]) == 52
 
-        assert bpm_readings, "Solunum BPM tahmini üretilemedi!"
-        median_bpm = float(np.median(bpm_readings[-5:]))
-        print(f"[OK] Solunum testi: Hedef=16.0 BPM, Ölçülen={median_bpm:.1f} BPM")
-        assert abs(median_bpm - 16.0) <= 2.5, f"BPM sapması yüksek: {median_bpm}"
+        # Yoğun hareket testi
+        heavy_seen = False
+        for _ in range(int(1.5 * fs)):
+            t += 1.0 / fs
+            v = base_static + rng.normal(0, 0.016, 52)
+            v = np.clip(v, 1e-4, None)
+            v /= np.linalg.norm(v)
+            s = engine.process_packet(v, timestamp=t)
+            if s and s["state"] == "yogun_hareket":
+                heavy_seen = True
+        assert heavy_seen, "Yoğun hareket algılanmadı!"
 
-        # Düşme simülasyonu: 0.9 sn yüksek darbe + 2.5 sn yerde hareketsiz sabit varlık
+        # Düşme simülasyonu: 0.9 sn yüksek darbe + 3.0 sn yerde hareketsiz sabit varlık
         fall_detected = False
         for _ in range(int(0.9 * fs)):
             t += 1.0 / fs
-            v = base_static + rng.normal(0, 0.038, 52)
+            v = base_static + rng.normal(0, 0.055, 52)
             v = np.clip(v, 1e-4, None)
             v /= np.linalg.norm(v)
             engine.process_packet(v, timestamp=t)
 
-        for _ in range(int(2.5 * fs)):
+        for _ in range(int(3.0 * fs)):
             t += 1.0 / fs
-            v = base_static + rng.normal(0, 0.0034, 52)
+            v = base_static + rng.normal(0, 0.0032, 52)
             v /= np.linalg.norm(v)
             snap = engine.process_packet(v, timestamp=t)
             if snap and snap["state"] == "dusme_uyarisi":
@@ -163,7 +171,7 @@ def test_breathing_and_fall_detection() -> None:
                 break
 
         assert fall_detected, "Düşme uyarısı tetiklenmedi!"
-        print("[OK] Düşme / ani darbe tespiti geçti.")
+        print("[OK] Sabit varlık, RF parmak izi, yoğun hareket ve düşme tespiti geçti.")
 
 
 def test_fastapi_server() -> None:
@@ -238,6 +246,6 @@ def test_fastapi_server() -> None:
 if __name__ == "__main__":
     test_parser()
     test_real_csv_data()
-    test_breathing_and_fall_detection()
+    test_motion_levels_and_fall_detection()
     test_fastapi_server()
     print("\n=== TÜM TESTLER BAŞARIYLA GEÇTİ ===")

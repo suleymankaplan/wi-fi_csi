@@ -232,7 +232,7 @@ class SyntheticDemoSource(BaseCSISource):
                 # İlk 0.9 sn çok yüksek darbe/düşme, ardından yerde hareketsiz sabit varlık
                 dt_fall = now - (self._fall_start_ts or now)
                 if dt_fall < 0.9:
-                    vec = self._base_static + self._rng.normal(0, 0.036, 52)
+                    vec = self._base_static + self._rng.normal(0, 0.065, 52)
                     rssi = -62
                 else:
                     breath_wave = 0.0040 * np.sin(2.0 * np.pi * breath_freq * t) * self._breath_weights
